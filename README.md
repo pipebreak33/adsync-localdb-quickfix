@@ -1,3 +1,5 @@
+**Svenska** | [English](README.en.md)
+
 # ADSync fastnar i "Start Pending"
 
 Snabbfix för Entra Connect när synken stannat och tjänsten `ADSync` inte kommer igång.
@@ -111,4 +113,4 @@ Lägg en post i `$Remedies` i `Repair-ADSync.ps1`:
 }
 ```
 
-`Test` får inte ändra något. `Fix` körs bakom `ShouldProcess`, så `-WhatIf` gäller automatiskt. Dokumentera symptomet här i README.
+`Test` får inte ändra något. `Fix` körs bakom `ShouldProcess`, så `-WhatIf` gäller automatiskt. Dokumentera symptomet i båda README-filerna.
