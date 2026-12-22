@@ -3,6 +3,7 @@
     Repairs an ADSync service that does not run because of a leftover SQL LocalDB process.
 .DESCRIPTION
     Run elevated on the Entra Connect server. Does nothing if ADSync is already running.
+    On any other server it looks up the right one in AD, prints the name and stops.
     Each known cause is an entry in $Remedies (Name, Test, Fix). Add new ones there.
 .PARAMETER WaitSeconds
     How long to wait for the service to reach Running.
@@ -23,12 +24,33 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Entra Connect writes its server name in the description of the AD accounts it creates.
+function Find-ADSyncServer {
+    $searcher = [adsisearcher]'(&(objectCategory=person)(|(sAMAccountName=MSOL_*)(sAMAccountName=AAD_*)))'
+    $names = foreach ($account in $searcher.FindAll()) {
+        if ("$($account.Properties['description'])" -match "running on computer\s+'?([^'\s]+)") { $Matches[1] }
+    }
+    foreach ($name in $names | Sort-Object -Unique) {
+        $status = try {
+            $remote = Get-CimInstance Win32_Service -Filter "Name='ADSync'" -ComputerName $name -OperationTimeoutSec 10 -ErrorAction Stop
+            if ($remote) { "ADSync is $($remote.State)" } else { 'no ADSync service, probably an old server' }
+        } catch { 'could not be checked remotely' }
+        "$name ($status)"
+    }
+}
+
+if (-not (Get-Service -Name ADSync -ErrorAction SilentlyContinue)) {
+    $message = "No ADSync service on $env:COMPUTERNAME. This is not the Entra Connect server."
+    $servers = try { @(Find-ADSyncServer) } catch { Write-Warning "AD lookup failed: $($_.Exception.Message)" }
+    if ($servers) {
+        throw "$message Run the script on: $($servers -join ', ')"
+    }
+    throw "$message No server name found in this AD domain. Look for the account Sync_<SERVERNAME>_... in Entra ID."
+}
+
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this script in an elevated PowerShell session.'
-}
-if (-not (Get-Service -Name ADSync -ErrorAction SilentlyContinue)) {
-    throw "No ADSync service on $env:COMPUTERNAME. This is not the Entra Connect server."
 }
 
 function Get-LocalDbProcess {

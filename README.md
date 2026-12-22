@@ -43,6 +43,19 @@ Får du ett TLS-fel på en äldre server, kör det här först:
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 ```
 
+## Fel server?
+
+Saknas tjänsten `ADSync` letar skriptet upp rätt server och avbryter utan att ändra något:
+
+```text
+No ADSync service on SERVER01. This is not the Entra Connect server. Run the script on: SERVER02 (ADSync is Running)
+```
+
+Namnet läses ur beskrivningen på kontona `MSOL_*` och `AAD_*` i den aktuella AD-domänen, som Entra Connect skapar vid installationen. Sedan kontrolleras tjänsten på servern via WinRM. Det kräver inga extra moduler och ingen inloggning mot Entra ID.
+
+- Flera namn kan bero på en staging-server eller en gammal installation. Skriptet kan inte se vilken som är aktiv, kontrollera `StagingModeEnabled` i `Get-ADSyncScheduler`.
+- Namnet kan saknas, till exempel om installationen använder ett eget konto eller om kontot finns i en annan domän.
+
 ## Oneliner utan nedladdning
 
 När servern inte når GitHub. Den här varianten saknar `-WhatIf` och loggexport. Kör i en upphöjd PowerShell:
@@ -78,7 +91,7 @@ Get-MgOrganization | Select-Object OnPremisesLastSyncDateTime   # UTC
 
 ## Om det är något annat
 
-1. **Rätt server?** `Get-Service ADSync` ska hitta tjänsten. Kontot `Sync_<SERVERNAMN>_...` i Entra ID brukar peka ut servern.
+1. **Rätt server?** `Get-Service ADSync` ska hitta tjänsten. Skriptet föreslår annars rätt server. Kontot `Sync_<SERVERNAMN>_...` i Entra ID brukar peka ut servern.
 2. **Tjänst och konto:** `Get-CimInstance Win32_Service -Filter "Name='ADSync'" | Format-List State, StartName, ProcessId`. Vid inloggningsfel, kontrollera att kontot inte är låst eller har bytt lösenord.
 3. **Loggen:** Application-loggen, källorna `ADSync`, `Directory Synchronization` och `SQLLocalDB`.
 4. **LocalDB:s egen logg:** `error.log` under `AppData\Local\Microsoft\Microsoft SQL Server Local DB\Instances\` i tjänstkontots profil.
